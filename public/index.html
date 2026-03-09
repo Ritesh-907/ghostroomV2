@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GhostRoom — Ephemeral Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:      #0a0a0f;
+      --surface: #111118;
+      --border:  #1e1e2e;
+      --accent:  #7ee8a2;
+      --accent2: #38bdf8;
+      --gold:    #fbbf24;
+      --danger:  #f87171;
+      --text:    #e2e8f0;
+      --muted:   #64748b;
+      --glow:    rgba(126,232,162,0.15);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(126,232,162,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(126,232,162,0.025) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none; z-index: 0;
+    }
+    .app {
+      position: relative; z-index: 1;
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 24px;
+    }
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: clamp(1.8rem, 5vw, 3rem);
+      letter-spacing: -2px;
+      color: var(--accent);
+      text-shadow: 0 0 40px rgba(126,232,162,0.4);
+      margin-bottom: 6px;
+    }
+    .logo span { color: var(--text); }
+    .tagline {
+      color: var(--muted); font-size: 0.7rem;
+      letter-spacing: 3px; text-transform: uppercase;
+      margin-bottom: 36px; text-align: center;
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%; max-width: 460px;
+      position: relative; overflow: hidden;
+      animation: fadeUp 0.35s ease both;
+    }
+    .card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.5;
+    }
+    .card.gold-top::before {
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .card-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem; font-weight: 700;
+      margin-bottom: 22px; color: var(--text);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .dot-green  { background: var(--accent);  box-shadow: 0 0 10px var(--accent); }
+    .dot-blue   { background: var(--accent2); box-shadow: 0 0 10px var(--accent2); }
+    .dot-gold   { background: var(--gold);    box-shadow: 0 0 10px var(--gold); }
+
+    /* ── INPUTS ── */
+    .input-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; }
+    input[type="text"], input[type="password"], input[type="number"], select {
+      width: 100%; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 11px 14px; color: var(--text);
+      font-family: 'Space Mono', monospace; font-size: 0.875rem;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+      appearance: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(126,232,162,0.1);
+    }
+    input::placeholder { color: var(--muted); }
+    select option { background: var(--surface); }
+
+    /* ── BUTTONS ── */
+    .btn {
+      width: 100%; padding: 13px 20px; border-radius: 10px; border: none;
+      font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.875rem;
+      letter-spacing: 0.5px; cursor: pointer; transition: all 0.2s;
+    }
+    .btn-primary { background: var(--accent); color: #0a0a0f; }
+    .btn-primary:hover { background: #9ef5b8; box-shadow: 0 6px 24px rgba(126,232,162,0.25); transform: translateY(-1px); }
+    .btn-blue { background: var(--accent2); color: #0a0a0f; }
+    .btn-blue:hover { background: #7dd3fc; box-shadow: 0 6px 24px rgba(56,189,248,0.25); transform: translateY(-1px); }
+    .btn-gold { background: var(--gold); color: #0a0a0f; }
+    .btn-gold:hover { background: #fcd34d; box-shadow: 0 6px 24px rgba(251,191,36,0.25); transform: translateY(-1px); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--muted); color: var(--text); }
+    .btn-danger-sm { background: transparent; color: var(--danger); border: 1px solid var(--danger); width: auto; padding: 7px 14px; font-size: 0.72rem; border-radius: 8px; font-family: 'Syne', sans-serif; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+    .btn-danger-sm:hover { background: rgba(248,113,113,0.1); }
+    .btn + .btn { margin-top: 10px; }
+    .mt-16 { margin-top: 16px; }
+
+    /* ── CHOICE GRID (3 options) ── */
+    .choice-grid-3 {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
+    }
+    @media (max-width: 500px) { .choice-grid-3 { grid-template-columns: 1fr; } }
+    .choice-btn {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 20px 12px; cursor: pointer; transition: all 0.25s; text-align: center; color: var(--text);
+    }
+    .choice-btn:hover { transform: translateY(-2px); }
+    .choice-btn.green:hover { border-color: var(--accent); box-shadow: 0 0 20px var(--glow); }
+    .choice-btn.blue:hover  { border-color: var(--accent2); box-shadow: 0 0 20px rgba(56,189,248,0.15); }
+    .choice-btn.gold:hover  { border-color: var(--gold); box-shadow: 0 0 20px rgba(251,191,36,0.15); }
+    .choice-btn .icon { font-size: 1.8rem; margin-bottom: 10px; display: block; }
+    .choice-btn .choice-label { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.8rem; display: block; margin-bottom: 4px; }
+    .choice-btn .choice-desc { font-size: 0.6rem; color: var(--muted); line-height: 1.4; }
+
+    /* ── TWO-COL INPUTS ── */
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 400px) { .input-row { grid-template-columns: 1fr; } }
+
+    /* ── DIVIDER ── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+    /* ── ROOM ID DISPLAY ── */
+    .room-id-display {
+      background: var(--bg); border: 1px solid var(--accent);
+      border-radius: 8px; padding: 12px 16px; text-align: center; margin: 16px 0;
+    }
+    .room-id-display.gold-border { border-color: var(--gold); }
+    .id-label { font-size: 0.6rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+    .id-value { font-family: 'Syne', sans-serif; font-size: 1.3rem; font-weight: 800; color: var(--accent); letter-spacing: 3px; text-shadow: 0 0 20px rgba(126,232,162,0.35); }
+    .id-value.gold { color: var(--gold); text-shadow: 0 0 20px rgba(251,191,36,0.35); }
+    .copy-hint { font-size: 0.6rem; color: var(--muted); margin-top: 4px; cursor: pointer; }
+    .copy-hint:hover { color: var(--accent); }
+
+    /* ── BADGE ── */
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 99px;
+      font-size: 0.6rem; letter-spacing: 1px; text-transform: uppercase; font-weight: 700;
+      margin-left: 8px;
+    }
+    .badge-green { background: rgba(126,232,162,0.15); color: var(--accent); border: 1px solid rgba(126,232,162,0.3); }
+    .badge-gold  { background: rgba(251,191,36,0.15);  color: var(--gold);   border: 1px solid rgba(251,191,36,0.3); }
+
+    /* ── CHAT ── */
+    .chat-wrapper { width: 100%; max-width: 700px; height: 100vh; max-height: 100vh; display: flex; flex-direction: column; animation: fadeUp 0.3s ease; }
+    .chat-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
+    .room-info { display: flex; flex-direction: column; gap: 2px; }
+    .room-id-label { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; color: var(--accent); display: flex; align-items: center; }
+    .room-id-label.gold { color: var(--gold); }
+    .room-meta { font-size: 0.6rem; color: var(--muted); letter-spacing: 1px; }
+    .chat-actions { display: flex; align-items: center; gap: 10px; }
+    .user-count { font-size: 0.7rem; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+    .user-count::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .messages { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; }
+    .messages::-webkit-scrollbar { width: 3px; }
+    .messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .msg { display: flex; flex-direction: column; gap: 3px; max-width: 80%; animation: msgIn 0.2s ease; }
+    @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .msg.mine  { align-self: flex-end;  align-items: flex-end; }
+    .msg.theirs { align-self: flex-start; align-items: flex-start; }
+    .msg-meta { font-size: 0.6rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+    .msg-meta .author { color: var(--accent2); font-weight: 700; }
+    .msg.mine .msg-meta .author { color: var(--accent); }
+    .msg-bubble { padding: 9px 14px; border-radius: 11px; font-size: 0.85rem; line-height: 1.5; word-break: break-word; }
+    .msg.mine .msg-bubble { background: rgba(126,232,162,0.12); border: 1px solid rgba(126,232,162,0.2); border-bottom-right-radius: 3px; }
+    .msg.theirs .msg-bubble { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
+    .msg-system { align-self: center; font-size: 0.65rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; padding: 3px 12px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); animation: msgIn 0.2s ease; }
+    .chat-input-bar { padding: 14px 18px; border-top: 1px solid var(--border); background: var(--surface); display: flex; gap: 10px; flex-shrink: 0; }
+    .chat-input-bar input { flex: 1; margin-bottom: 0; }
+    .send-btn { background: var(--accent); color: #0a0a0f; border: none; border-radius: 8px; padding: 11px 18px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.8rem; cursor: pointer; transition: all 0.2s; white-space: nowrap; flex-shrink: 0; }
+    .send-btn:hover { background: #9ef5b8; box-shadow: 0 4px 16px rgba(126,232,162,0.3); }
+
+    /* ── ERROR ── */
+    .error-msg { color: var(--danger); font-size: 0.72rem; margin-top: 7px; display: none; }
+    .error-msg.visible { display: block; }
+
+    /* ── INFO / BACK ── */
+    .info-bar { font-size: 0.65rem; color: var(--muted); text-align: center; margin-top: 18px; letter-spacing: 1px; }
+    .back-link { color: var(--muted); cursor: pointer; font-size: 0.72rem; letter-spacing: 1px; text-decoration: underline; text-underline-offset: 3px; margin-top: 14px; display: inline-block; transition: color 0.2s; }
+    .back-link:hover { color: var(--text); }
+
+    /* ── DELETED SCREEN ── */
+    .deleted-screen { text-align: center; }
+    .deleted-screen .ghost-icon { font-size: 3.5rem; margin-bottom: 14px; opacity: 0.6; }
+    .deleted-screen h2 { font-family: 'Syne', sans-serif; font-size: 1.1rem; margin-bottom: 8px; }
+    .deleted-screen p { color: var(--muted); font-size: 0.78rem; line-height: 1.6; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ══════════ LOGIN ══════════ -->
+  <div id="screen-login">
+    <div class="logo">Ghost<span>Room</span></div>
+    <p class="tagline">No logs. No history. No trace.</p>
+    <div class="card">
+      <div class="card-title"><div class="dot dot-green"></div>Enter the void</div>
+      <div class="input-group">
+        <label>Your alias</label>
+        <input type="text" id="login-username" placeholder="e.g. phantom_user" maxlength="24" autocomplete="off" />
+      </div>
+      <p class="error-msg" id="login-error">Please choose an alias.</p>
+      <button class="btn btn-primary mt-16" onclick="doLogin()">Enter →</button>
+    </div>
+    <p class="info-bar">Messages vanish when the room closes. Always.</p>
+  </div>
+
+  <!-- ══════════ CHOOSE ACTION ══════════ -->
+  <div id="screen-choose" class="hidden">
+    <div class="logo">Ghost<span>Room</span></div>
+    <p class="tagline">Choose your path, <span id="choose-name" style="color:var(--accent)"></span></p>
+    <div class="card">
+      <div class="card-title"><div class="dot dot-green"></div>What do you want to do?</div>
+      <div class="choice-grid-3">
+        <div class="choice-btn green" onclick="showScreen('screen-create')">
+          <span class="icon">🔮</span>
+          <span class="choice-label">Create Room</span>
+          <span class="choice-desc">Private room with shareable ID</span>
+        </div>
+        <div class="choice-btn gold" onclick="showScreen('screen-create-fixed')">
+          <span class="icon">📌</span>
+          <span class="choice-label">Fixed Room</span>
+          <span class="choice-desc">Permanent room, join by name</span>
+        </div>
+        <div class="choice-btn blue" onclick="showScreen('screen-join')">
+          <span class="icon">🌀</span>
+          <span class="choice-label">Join Room</span>
+          <span class="choice-desc">Enter ID or name + password</span>
+        </div>
+      </div>
+    </div>
+    <span class="back-link" onclick="showScreen('screen-login')">← Change alias</span>
+  </div>
+
+  <!-- ══════════ CREATE EPHEMERAL ROOM ══════════ -->
+  <div id="screen-create" class="hidden">
+    <div class="logo">Ghost<span>Room</span></div>
+    <p class="tagline">Create a private room</p>
+    <div class="card">
+      <div class="card-title"><div class="dot dot-green"></div>Room settings</div>
+      <div class="input-row">
+        <div class="input-group">
+          <label>Room Password</label>
+          <input type="password" id="create-password" placeholder="Set a password" autocomplete="off" />
+        </div>
+        <div class="input-group">
+          <label>Max Users</label>
+          <input type="number" id="create-maxusers" placeholder="e.g. 10" min="2" max="200" value="50" />
+        </div>
+      </div>
+      <p class="error-msg" id="create-error"></p>
+      <button class="btn btn-primary mt-16" onclick="doCreateRoom()">Create Room →</button>
+      <button class="btn btn-ghost" onclick="showScreen('screen-choose')">← Back</button>
+    </div>
+  </div>
+
+  <!-- ══════════ CREATE FIXED ROOM ══════════ -->
+  <div id="screen-create-fixed" class="hidden">
+    <div class="logo">Ghost<span>Room</span></div>
+    <p class="tagline">Create a fixed room</p>
+    <div class="card gold-top">
+      <div class="card-title"><div class="dot dot-gold"></div>Fixed Room Settings <span class="badge badge-gold">Permanent</span></div>
+
+      <div class="input-group">
+        <label>Room Name</label>
+        <input type="text" id="fixed-name" placeholder="e.g. team-alpha, friends-group" maxlength="30" autocomplete="off" />
+      </div>
+
+      <div class="input-row">
+        <div class="input-group">
+          <label>Room Password</label>
+          <input type="password" id="fixed-password" placeholder="Set a password" autocomplete="off" />
+        </div>
+        <div class="input-group">
+          <label>Max Users</label>
+          <input type="number" id="fixed-maxusers" placeholder="e.g. 10" min="2" max="200" value="10" />
+        </div>
+      </div>
+
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:4px;margin-bottom:4px;">
+        <p style="font-size:0.68rem;color:var(--muted);line-height:1.6;">
+          📌 <strong style="color:var(--gold)">Fixed rooms</strong> don't need a Room ID. Anyone who knows the <strong>room name + password</strong> can join directly. The room stays alive even if you disconnect.
+        </p>
+      </div>
+
+      <p class="error-msg" id="fixed-create-error"></p>
+      <button class="btn btn-gold mt-16" onclick="doCreateFixedRoom()">Create Fixed Room →</button>
+      <button class="btn btn-ghost" onclick="showScreen('screen-choose')">← Back</button>
+    </div>
+  </div>
+
+  <!-- ══════════ JOIN ROOM ══════════ -->
+  <div id="screen-join" class="hidden">
+    <div class="logo">Ghost<span>Room</span></div>
+    <p class="tagline">Join a room</p>
+    <div class="card">
+      <div class="card-title"><div class="dot dot-blue"></div>Join by Room ID</div>
+      <div class="input-group">
+        <label>Room ID</label>
+        <input type="text" id="join-roomid" placeholder="e.g. GHOST-AB12" style="text-transform:uppercase" autocomplete="off" />
+      </div>
+      <div class="input-group">
+        <label>Password</label>
+        <input type="password" id="join-password" placeholder="Room password" autocomplete="off" />
+      </div>
+      <p class="error-msg" id="join-error"></p>
+      <button class="btn btn-blue mt-16" onclick="doJoinRoom()">Join Room →</button>
+
+      <hr class="divider" />
+
+      <div class="card-title" style="margin-bottom:16px;"><div class="dot dot-gold"></div>Join Fixed Room <span class="badge badge-gold">by name</span></div>
+      <div class="input-group">
+        <label>Room Name</label>
+        <input type="text" id="join-fixed-name" placeholder="e.g. team-alpha" autocomplete="off" />
+      </div>
+      <div class="input-group">
+        <label>Password</label>
+        <input type="password" id="join-fixed-password" placeholder="Room password" autocomplete="off" />
+      </div>
+      <p class="error-msg" id="join-fixed-error"></p>
+      <button class="btn btn-gold" onclick="doJoinFixedRoom()">Join Fixed Room →</button>
+
+      <button class="btn btn-ghost" onclick="showScreen('screen-choose')">← Back</button>
+    </div>
+  </div>
+
+  <!-- ══════════ CHAT ══════════ -->
+  <div id="screen-chat" class="hidden chat-wrapper">
+    <div class="chat-header">
+      <div class="room-info">
+        <div class="room-id-label" id="chat-room-label">GHOST-XXXX</div>
+        <div class="room-meta" id="chat-room-meta">ephemeral · no logs</div>
+      </div>
+      <div class="chat-actions">
+        <span class="user-count" id="user-count">1 online</span>
+        <button class="btn-danger-sm" id="close-room-btn" onclick="closeOrLeave()">Leave</button>
+      </div>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="chat-input-bar">
+      <input type="text" id="msg-input" placeholder="Type a message… (Enter to send)" autocomplete="off" />
+      <button class="send-btn" onclick="sendMessage()">Send ↑</button>
+    </div>
+  </div>
+
+  <!-- ══════════ ROOM DELETED ══════════ -->
+  <div id="screen-deleted" class="hidden">
+    <div class="card deleted-screen">
+      <div class="ghost-icon">👻</div>
+      <h2>Room Dissolved</h2>
+      <p>The room has been closed.<br/>All messages have vanished — as they should.</p>
+      <button class="btn btn-primary mt-16" onclick="resetApp()">Start Over</button>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  let socket = null;
+  let myUsername = '';
+  let currentRoomId = '';
+  let isCreator = false;
+
+  // ── SOCKET ─────────────────────────────────────────────────────
+  function initSocket() {
+    if (socket) return;
+    socket = io();
+    socket.on('new_message', appendMessage);
+    socket.on('user_joined', ({ username, userCount, maxUsers }) => {
+      updateUserCount(userCount, maxUsers);
+      appendSystem(`${username} joined the room`);
+    });
+    socket.on('user_left', ({ username, userCount, maxUsers }) => {
+      updateUserCount(userCount, maxUsers);
+      appendSystem(`${username} left the room`);
+    });
+    socket.on('room_deleted', () => showScreen('screen-deleted'));
+  }
+
+  // ── SCREENS ────────────────────────────────────────────────────
+  const screens = ['screen-login','screen-choose','screen-create','screen-create-fixed','screen-join','screen-chat','screen-deleted'];
+  function showScreen(id) {
+    screens.forEach(s => document.getElementById(s).classList.toggle('hidden', s !== id));
+    const app = document.getElementById('app');
+    if (id === 'screen-chat') {
+      app.style.cssText = 'padding:0;justify-content:flex-start;';
+    } else {
+      app.style.cssText = 'padding:24px;justify-content:center;';
+    }
+  }
+  function showError(id, msg) {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.classList.toggle('visible', !!msg);
+  }
+
+  // ── LOGIN ──────────────────────────────────────────────────────
+  function doLogin() {
+    const val = document.getElementById('login-username').value.trim();
+    if (!val) { showError('login-error', 'Please choose an alias.'); return; }
+    showError('login-error', '');
+    myUsername = val;
+    document.getElementById('choose-name').textContent = val;
+    initSocket();
+    showScreen('screen-choose');
+  }
+
+  // ── CREATE EPHEMERAL ROOM ──────────────────────────────────────
+  function doCreateRoom() {
+    const pw = document.getElementById('create-password').value;
+    const max = document.getElementById('create-maxusers').value;
+    if (!pw) { showError('create-error', 'Please set a room password.'); return; }
+    showError('create-error', '');
+
+    socket.emit('create_room', { username: myUsername, password: pw, maxUsers: parseInt(max)||50 }, (res) => {
+      if (res.success) { currentRoomId = res.roomId; isCreator = true; enterChat(res.roomId, false, parseInt(max)||50); }
+      else showError('create-error', res.error || 'Failed to create room.');
+    });
+  }
+
+  // ── CREATE FIXED ROOM ──────────────────────────────────────────
+  function doCreateFixedRoom() {
+    const name = document.getElementById('fixed-name').value.trim();
+    const pw   = document.getElementById('fixed-password').value;
+    const max  = document.getElementById('fixed-maxusers').value;
+    if (!name) { showError('fixed-create-error', 'Please enter a room name.'); return; }
+    if (!pw)   { showError('fixed-create-error', 'Please set a password.'); return; }
+    showError('fixed-create-error', '');
+
+    socket.emit('create_fixed_room', { username: myUsername, roomName: name, password: pw, maxUsers: parseInt(max)||10 }, (res) => {
+      if (res.success) { currentRoomId = res.roomId; isCreator = true; enterChat(res.roomId, true, parseInt(max)||10, res.fixedName); }
+      else showError('fixed-create-error', res.error || 'Failed to create fixed room.');
+    });
+  }
+
+  // ── JOIN EPHEMERAL ROOM ────────────────────────────────────────
+  function doJoinRoom() {
+    const roomId = document.getElementById('join-roomid').value.trim().toUpperCase();
+    const pw = document.getElementById('join-password').value;
+    if (!roomId || !pw) { showError('join-error', 'Fill in both fields.'); return; }
+    showError('join-error', '');
+
+    socket.emit('join_room', { username: myUsername, roomId, password: pw }, (res) => {
+      if (res.success) { currentRoomId = res.roomId; isCreator = false; enterChat(res.roomId, false, res.maxUsers); }
+      else showError('join-error', res.error || 'Could not join room.');
+    });
+  }
+
+  // ── JOIN FIXED ROOM ────────────────────────────────────────────
+  function doJoinFixedRoom() {
+    const name = document.getElementById('join-fixed-name').value.trim();
+    const pw   = document.getElementById('join-fixed-password').value;
+    if (!name || !pw) { showError('join-fixed-error', 'Fill in both fields.'); return; }
+    showError('join-fixed-error', '');
+
+    socket.emit('join_fixed_room', { username: myUsername, roomName: name, password: pw }, (res) => {
+      if (res.success) { currentRoomId = res.roomId; isCreator = false; enterChat(res.roomId, true, res.maxUsers, res.fixedName); }
+      else showError('join-fixed-error', res.error || 'Could not join fixed room.');
+    });
+  }
+
+  // ── ENTER CHAT ─────────────────────────────────────────────────
+  function enterChat(roomId, isFixed, maxUsers, fixedName) {
+    const label = document.getElementById('chat-room-label');
+    label.textContent = isFixed ? (fixedName || roomId) : roomId;
+    label.className = 'room-id-label' + (isFixed ? ' gold' : '');
+
+    document.getElementById('chat-room-meta').textContent =
+      isFixed
+        ? (isCreator ? '📌 fixed room · you created this' : '📌 fixed room · guest')
+        : (isCreator ? 'ephemeral · you created this' : 'ephemeral · guest');
+
+    const closeBtn = document.getElementById('close-room-btn');
+    closeBtn.textContent = isCreator ? '🔴 Close Room' : 'Leave';
+
+    // Show ID / join info to creator
+    const msgs = document.getElementById('messages');
+    msgs.innerHTML = '';
+
+    if (isFixed && isCreator) {
+      const el = document.createElement('div');
+      el.className = 'room-id-display gold-border';
+      el.innerHTML = `
+        <div class="id-label">Fixed Room — others join by name</div>
+        <div class="id-value gold">${escapeHtml(fixedName || roomId)}</div>
+        <div class="copy-hint" onclick="copyText('${escapeHtml(fixedName || roomId)}', this)">tap to copy name</div>
+      `;
+      msgs.appendChild(el);
+    } else if (!isFixed && isCreator) {
+      const el = document.createElement('div');
+      el.className = 'room-id-display';
+      el.innerHTML = `
+        <div class="id-label">Share this Room ID</div>
+        <div class="id-value">${roomId}</div>
+        <div class="copy-hint" onclick="copyText('${roomId}', this)">tap to copy</div>
+      `;
+      msgs.appendChild(el);
+    }
+
+    updateUserCount(1, maxUsers);
+    appendSystem('You entered the room. Messages vanish when it closes.');
+    showScreen('screen-chat');
+
+    const input = document.getElementById('msg-input');
+    input.onkeydown = (e) => { if (e.key === 'Enter') sendMessage(); };
+    input.focus();
+  }
+
+  function copyText(text, el) {
+    navigator.clipboard.writeText(text).catch(() => {});
+    const orig = el.textContent;
+    el.textContent = '✓ copied!';
+    setTimeout(() => el.textContent = orig, 2000);
+  }
+
+  // ── CHAT ───────────────────────────────────────────────────────
+  function sendMessage() {
+    const input = document.getElementById('msg-input');
+    const msg = input.value.trim();
+    if (!msg) return;
+    socket.emit('send_message', { message: msg });
+    input.value = '';
+    input.focus();
+  }
+
+  function appendMessage({ username, message, timestamp }) {
+    const mine = username === myUsername;
+    const el = document.createElement('div');
+    el.className = `msg ${mine ? 'mine' : 'theirs'}`;
+    el.innerHTML = `
+      <div class="msg-meta">
+        ${!mine ? `<span class="author">${escapeHtml(username)}</span>` : ''}
+        <span>${timestamp}</span>
+      </div>
+      <div class="msg-bubble">${escapeHtml(message)}</div>
+    `;
+    addToMessages(el);
+  }
+
+  function appendSystem(text) {
+    const el = document.createElement('div');
+    el.className = 'msg-system';
+    el.textContent = text;
+    addToMessages(el);
+  }
+
+  function addToMessages(el) {
+    const c = document.getElementById('messages');
+    c.appendChild(el);
+    c.scrollTop = c.scrollHeight;
+  }
+
+  function updateUserCount(n, max) {
+    document.getElementById('user-count').textContent = max ? `${n}/${max} online` : `${n} online`;
+  }
+
+  // ── CLOSE / LEAVE ──────────────────────────────────────────────
+  function closeOrLeave() {
+    if (isCreator) {
+      if (confirm('Close this room for everyone? All messages will be gone.')) socket.emit('close_room');
+    } else {
+      socket.disconnect();
+      showScreen('screen-deleted');
+    }
+  }
+
+  // ── RESET ──────────────────────────────────────────────────────
+  function resetApp() {
+    if (socket) { socket.disconnect(); socket = null; }
+    myUsername = ''; currentRoomId = ''; isCreator = false;
+    ['messages'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+    ['login-username','create-password','create-maxusers','fixed-name','fixed-password','fixed-maxusers',
+     'join-roomid','join-password','join-fixed-name','join-fixed-password'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = el.type === 'number' ? (id.includes('fixed') ? '10' : '50') : '';
+    });
+    showScreen('screen-login');
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  document.getElementById('login-username').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+</body>
+</html>
